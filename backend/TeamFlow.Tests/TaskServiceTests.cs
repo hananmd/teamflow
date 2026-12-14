@@ -164,4 +164,56 @@ public class TaskServiceTests
 
         Assert.Equal(TaskStatuses.Done, updated.Status);
     }
+
+    [Fact]
+    public async Task CreateSyncAndDelete_InvokesFirestoreTaskAccessSync()
+    {
+        await using var db = CreateDbContext();
+        var (owner, member, outsider, project) = await SeedProjectAsync(db);
+        var spy = new SpyFirestoreTaskAccessSyncService();
+        var service = new TaskService(db, spy);
+
+        var created = await service.CreateTaskAsync(project.Id, owner.Id, new CreateTaskRequest(
+            "Discuss API contract", null, TaskStatuses.ToDo, TaskPriorities.Medium, null, member.Id));
+
+        Assert.Single(spy.SyncedCalls);
+        Assert.Equal(created.Id, spy.SyncedCalls[0].TaskId);
+        Assert.Equal(project.Id, spy.SyncedCalls[0].ProjectId);
+        Assert.Contains("uid-owner", spy.SyncedCalls[0].MemberUids);
+        Assert.Contains("uid-member", spy.SyncedCalls[0].MemberUids);
+        Assert.DoesNotContain("uid-outsider", spy.SyncedCalls[0].MemberUids);
+
+        await service.SyncTaskCommentsAccessAsync(created.Id, member.Id);
+        Assert.Equal(2, spy.SyncedCalls.Count);
+
+        var outsiderEx = await Assert.ThrowsAsync<AppException>(() =>
+            service.SyncTaskCommentsAccessAsync(created.Id, outsider.Id));
+        Assert.Equal(StatusCodes.Status404NotFound, outsiderEx.StatusCode);
+
+        await service.DeleteTaskAsync(created.Id, owner.Id);
+        Assert.Single(spy.DeletedTaskIds);
+        Assert.Equal(created.Id, spy.DeletedTaskIds[0]);
+    }
+
+    private sealed class SpyFirestoreTaskAccessSyncService : IFirestoreTaskAccessSyncService
+    {
+        public List<(int TaskId, int ProjectId, IReadOnlyCollection<string> MemberUids)> SyncedCalls { get; } = [];
+        public List<int> DeletedTaskIds { get; } = [];
+
+        public Task SyncTaskMembersAsync(
+            int taskId,
+            int projectId,
+            IReadOnlyCollection<string> memberFirebaseUids,
+            CancellationToken cancellationToken = default)
+        {
+            SyncedCalls.Add((taskId, projectId, memberFirebaseUids.ToArray()));
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteTaskDocumentAsync(int taskId, CancellationToken cancellationToken = default)
+        {
+            DeletedTaskIds.Add(taskId);
+            return Task.CompletedTask;
+        }
+    }
 }

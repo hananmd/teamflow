@@ -26,4 +26,9 @@ public interface ITaskService
         int taskId,
         int currentUserId,
         CancellationToken cancellationToken = default);
+
+    Task SyncTaskCommentsAccessAsync(
+        int taskId,
+        int currentUserId,
+        CancellationToken cancellationToken = default);
 }

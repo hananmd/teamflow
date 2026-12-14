@@ -63,7 +63,9 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         options.UseMySQL(connectionString));
 }
 
+builder.Services.AddHttpClient();
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
+builder.Services.AddScoped<IFirestoreTaskAccessSyncService, FirestoreTaskAccessSyncService>();
 builder.Services.AddScoped<IUserProvisioningService, UserProvisioningService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskService, TaskService>();

@@ -1,5 +1,6 @@
-import { X, Calendar, User as UserIcon, Pencil, Trash2, MessageSquare } from 'lucide-react';
+import { X, Calendar, User as UserIcon, Pencil, Trash2 } from 'lucide-react';
 import { TASK_STATUSES, isTaskOverdue } from '../services/taskService';
+import CommentSection from './CommentSection';
 
 export default function TaskDetailsPanel({
   task,
@@ -135,15 +136,7 @@ export default function TaskDetailsPanel({
             </div>
           )}
 
-          <div className="border-t border-slate-200 pt-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <MessageSquare className="h-4 w-4 text-indigo-600" />
-              <span>Comments</span>
-            </div>
-            <p className="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-500">
-              Realtime Firestore comments will be connected in Phase 5.
-            </p>
-          </div>
+          <CommentSection taskId={task.id} />
         </div>
       </div>
     </div>
