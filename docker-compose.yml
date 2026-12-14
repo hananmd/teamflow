@@ -1,0 +1,40 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: teamflow-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-teamflow}
+      MYSQL_USER: ${MYSQL_USER:-teamflow_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-teamflow_pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${MYSQL_USER:-teamflow_user}", "-p${MYSQL_PASSWORD:-teamflow_pass}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: teamflow-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-teamflow};User=${MYSQL_USER:-teamflow_user};Password=${MYSQL_PASSWORD:-teamflow_pass};
+      Firebase__ProjectId: ${Firebase__ProjectId:-}
+      Firebase__CredentialsPath: ${Firebase__CredentialsPath:-}
+      Cors__AllowedOrigins__0: http://localhost:5173
+
+volumes:
+  mysql_data:
