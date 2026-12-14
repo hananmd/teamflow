@@ -4,8 +4,11 @@ using TeamFlow.Api.Configuration;
 using TeamFlow.Api.Data;
 using TeamFlow.Api.DTOs;
 using TeamFlow.Api.Middleware;
+using TeamFlow.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 builder.Services.Configure<CorsOptions>(
     builder.Configuration.GetSection(CorsOptions.SectionName));
@@ -60,6 +63,9 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         options.UseMySQL(connectionString));
 }
 
+builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
+builder.Services.AddScoped<IUserProvisioningService, UserProvisioningService>();
+
 var app = builder.Build();
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -70,6 +76,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FrontendPolicy");
+app.UseMiddleware<FirebaseAuthMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 
