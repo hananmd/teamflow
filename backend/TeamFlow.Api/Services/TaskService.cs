@@ -11,10 +11,14 @@ namespace TeamFlow.Api.Services;
 public class TaskService : ITaskService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IFirestoreTaskAccessSyncService? _firestoreSync;
 
-    public TaskService(AppDbContext dbContext)
+    public TaskService(
+        AppDbContext dbContext,
+        IFirestoreTaskAccessSyncService? firestoreSync = null)
     {
         _dbContext = dbContext;
+        _firestoreSync = firestoreSync;
     }
 
     public async Task<PagedResponse<TaskResponse>> GetProjectTasksAsync(
@@ -172,6 +176,8 @@ public class TaskService : ITaskService
         _dbContext.Tasks.Add(task);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        await SyncProjectMemberUidsForTaskAsync(task.Id, projectId, cancellationToken);
+
         return await LoadTaskResponseAsync(task.Id, cancellationToken);
     }
 
@@ -293,6 +299,60 @@ public class TaskService : ITaskService
 
         _dbContext.Tasks.Remove(task);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (_firestoreSync is not null)
+        {
+            await _firestoreSync.DeleteTaskDocumentAsync(taskId, cancellationToken);
+        }
+    }
+
+    public async Task SyncTaskCommentsAccessAsync(
+        int taskId,
+        int currentUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var task = await _dbContext.Tasks
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken)
+            ?? throw new AppException(
+                StatusCodes.Status404NotFound,
+                "TASK_NOT_FOUND",
+                "Task not found.");
+
+        var isMember = await _dbContext.ProjectMembers
+            .AsNoTracking()
+            .AnyAsync(
+                pm => pm.ProjectId == task.ProjectId && pm.UserId == currentUserId,
+                cancellationToken);
+
+        if (!isMember)
+        {
+            throw new AppException(
+                StatusCodes.Status404NotFound,
+                "TASK_NOT_FOUND",
+                "Task not found.");
+        }
+
+        await SyncProjectMemberUidsForTaskAsync(task.Id, task.ProjectId, cancellationToken);
+    }
+
+    private async Task SyncProjectMemberUidsForTaskAsync(
+        int taskId,
+        int projectId,
+        CancellationToken cancellationToken)
+    {
+        if (_firestoreSync is null)
+        {
+            return;
+        }
+
+        var memberUids = await _dbContext.ProjectMembers
+            .AsNoTracking()
+            .Where(pm => pm.ProjectId == projectId)
+            .Select(pm => pm.User.FirebaseUid)
+            .ToListAsync(cancellationToken);
+
+        await _firestoreSync.SyncTaskMembersAsync(taskId, projectId, memberUids, cancellationToken);
     }
 
     private async Task<ProjectMember> RequireProjectMembershipAsync(

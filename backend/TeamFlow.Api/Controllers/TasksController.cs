@@ -62,4 +62,14 @@ public class TasksController : ControllerBase
         await _taskService.DeleteTaskAsync(id, currentUser.Id, cancellationToken);
         return NoContent();
     }
+
+    [HttpPost("/api/tasks/{id:int}/comments-access")]
+    public async Task<IActionResult> SyncCommentsAccess(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUser = HttpContext.GetCurrentUser();
+        await _taskService.SyncTaskCommentsAccessAsync(id, currentUser.Id, cancellationToken);
+        return NoContent();
+    }
 }

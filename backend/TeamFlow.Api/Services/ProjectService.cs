@@ -11,10 +11,14 @@ namespace TeamFlow.Api.Services;
 public class ProjectService : IProjectService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IFirestoreTaskAccessSyncService? _firestoreSync;
 
-    public ProjectService(AppDbContext dbContext)
+    public ProjectService(
+        AppDbContext dbContext,
+        IFirestoreTaskAccessSyncService? firestoreSync = null)
     {
         _dbContext = dbContext;
+        _firestoreSync = firestoreSync;
     }
 
     public async Task<IReadOnlyList<ProjectSummaryResponse>> GetProjectsForUserAsync(
@@ -144,8 +148,22 @@ public class ProjectService : IProjectService
         var (project, membership) = await GetAuthorizedProjectAsync(projectId, currentUserId, cancellationToken);
         RequireOwnerRole(membership, "Only project owners can delete a project.");
 
+        var taskIds = await _dbContext.Tasks
+            .AsNoTracking()
+            .Where(t => t.ProjectId == project.Id)
+            .Select(t => t.Id)
+            .ToListAsync(cancellationToken);
+
         _dbContext.Projects.Remove(project);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (_firestoreSync is not null)
+        {
+            foreach (var taskId in taskIds)
+            {
+                await _firestoreSync.DeleteTaskDocumentAsync(taskId, cancellationToken);
+            }
+        }
     }
 
     public async Task<ProjectMemberResponse> AddMemberByEmailAsync(
@@ -187,6 +205,8 @@ public class ProjectService : IProjectService
         _dbContext.ProjectMembers.Add(newMember);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        await SyncAllProjectTasksAccessAsync(project.Id, cancellationToken);
+
         return new ProjectMemberResponse(
             userToAdd.Id,
             userToAdd.Name,
@@ -223,6 +243,40 @@ public class ProjectService : IProjectService
 
         _dbContext.ProjectMembers.Remove(targetMembership);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await SyncAllProjectTasksAccessAsync(project.Id, cancellationToken);
+    }
+
+    private async Task SyncAllProjectTasksAccessAsync(
+        int projectId,
+        CancellationToken cancellationToken)
+    {
+        if (_firestoreSync is null)
+        {
+            return;
+        }
+
+        var taskIds = await _dbContext.Tasks
+            .AsNoTracking()
+            .Where(t => t.ProjectId == projectId)
+            .Select(t => t.Id)
+            .ToListAsync(cancellationToken);
+
+        if (taskIds.Count == 0)
+        {
+            return;
+        }
+
+        var memberUids = await _dbContext.ProjectMembers
+            .AsNoTracking()
+            .Where(pm => pm.ProjectId == projectId)
+            .Select(pm => pm.User.FirebaseUid)
+            .ToListAsync(cancellationToken);
+
+        foreach (var taskId in taskIds)
+        {
+            await _firestoreSync.SyncTaskMembersAsync(taskId, projectId, memberUids, cancellationToken);
+        }
     }
 
     private async Task<(Project Project, ProjectMember Membership)> GetAuthorizedProjectAsync(
