@@ -69,6 +69,7 @@ builder.Services.AddScoped<IFirestoreTaskAccessSyncService, FirestoreTaskAccessS
 builder.Services.AddScoped<IUserProvisioningService, UserProvisioningService>();
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 
 var app = builder.Build();
 
