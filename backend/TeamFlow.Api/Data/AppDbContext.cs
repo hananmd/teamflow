@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -96,6 +97,52 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(pm => pm.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskItem>(entity =>
+        {
+            entity.ToTable("Tasks");
+            entity.HasKey(t => t.Id);
+
+            entity.Property(t => t.Title)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(t => t.Description)
+                .HasMaxLength(2000);
+
+            entity.Property(t => t.Status)
+                .IsRequired()
+                .HasMaxLength(30);
+
+            entity.Property(t => t.Priority)
+                .IsRequired()
+                .HasMaxLength(20);
+
+            entity.Property(t => t.DueDate)
+                .HasColumnType("date");
+
+            entity.Property(t => t.CreatedAt)
+                .IsRequired();
+
+            entity.Property(t => t.UpdatedAt)
+                .IsRequired();
+
+            entity.HasOne(t => t.Project)
+                .WithMany()
+                .HasForeignKey(t => t.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.Assignee)
+                .WithMany()
+                .HasForeignKey(t => t.AssigneeId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(t => new { t.ProjectId, t.Priority, t.Status })
+                .HasDatabaseName("IX_Tasks_ProjectId_Priority_Status");
+
+            entity.HasIndex(t => new { t.AssigneeId, t.Status, t.DueDate })
+                .HasDatabaseName("IX_Tasks_AssigneeId_Status_DueDate");
         });
     }
 }
