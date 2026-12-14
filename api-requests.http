@@ -1,0 +1,104 @@
+@baseUrl = http://localhost:5000
+@token = REPLACE_WITH_FIREBASE_ID_TOKEN
+@projectId = 1
+@taskId = 1
+@memberUserId = 2
+
+### 1. Health Check (Public)
+GET {{baseUrl}}/api/health
+
+### 2. Sync Authenticated User Profile (Idempotent MySQL Provisioning)
+POST {{baseUrl}}/api/auth/sync
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Alice Morgan"
+}
+
+### 3. Get Current User Profile
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### 4. List Authenticated User's Projects
+GET {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+
+### 5. Create Project
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "TeamFlow Launch",
+  "description": "Track engineering and QA tasks for release."
+}
+
+### 6. Get Project Details & Members
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+
+### 7. Add Registered Member by Email (Owner Only)
+POST {{baseUrl}}/api/projects/{{projectId}}/members
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "email": "bob.chen@teamflow.local"
+}
+
+### 8. Remove Project Member (Owner Only)
+DELETE {{baseUrl}}/api/projects/{{projectId}}/members/{{memberUserId}}
+Authorization: Bearer {{token}}
+
+### 9. List Project Tasks (All)
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{token}}
+
+### 10. List Project Tasks (Filtered by Priority, Status, Search, and Page)
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?priority=High&status=To%20Do&search=schema&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### 11. Create Task (Owner Only)
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Verify database indexes",
+  "description": "Confirm composite indexes support board filters.",
+  "status": "To Do",
+  "priority": "High",
+  "dueDate": "2026-12-31",
+  "assigneeId": 2
+}
+
+### 12. Update Task / Status (Owner or Assigned Member)
+PUT {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Verify database indexes",
+  "description": "Checked EXPLAIN output for task filtering.",
+  "status": "In Progress",
+  "priority": "High",
+  "dueDate": "2026-12-31",
+  "assigneeId": 2
+}
+
+### 13. Sync Firestore Comment Access Metadata for Task
+POST {{baseUrl}}/api/tasks/{{taskId}}/comments-access
+Authorization: Bearer {{token}}
+
+### 14. Overdue Tasks by User Report (Single SQL JOIN + GROUP BY)
+GET {{baseUrl}}/api/reports/overdue-by-user
+Authorization: Bearer {{token}}
+
+### 15. Delete Task (Owner Only)
+DELETE {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### 16. Delete Project (Owner Only)
+DELETE {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
