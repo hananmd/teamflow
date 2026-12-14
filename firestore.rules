@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isProjectMember(taskId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/tasks/$(taskId))
+        && request.auth.uid in get(/databases/$(database)/documents/tasks/$(taskId)).data.memberUids;
+    }
+
+    match /tasks/{taskId} {
+      // Task access metadata (projectId, memberUids) is written exclusively by the backend Admin service account.
+      allow read: if isProjectMember(taskId);
+      allow write: if false;
+
+      match /comments/{commentId} {
+        allow read: if isProjectMember(taskId);
+        allow create: if isProjectMember(taskId)
+          && request.resource.data.keys().hasOnly(['userId', 'userName', 'message', 'createdAt'])
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() > 0
+          && request.resource.data.userName.size() <= 120
+          && request.resource.data.message is string
+          && request.resource.data.message.size() > 0
+          && request.resource.data.message.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
