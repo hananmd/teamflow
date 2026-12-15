@@ -1,5 +1,7 @@
 # TeamFlow — Team Task Board
 
+**Live Demo:** https://teamflow-web-vnlr.onrender.com
+
 TeamFlow is a full-stack Team Task Board application built with **React (JavaScript + Tailwind CSS)**, **ASP.NET Core Web API (.NET 10 / C#)**, **MySQL 8.0**, **Entity Framework Core**, and **Firebase (Authentication + Firestore)**.
 
 Users can register and sign in via Firebase Authentication, create private projects, invite registered teammates by email, manage tasks across **To Do**, **In Progress**, and **Done**, collaborate on tasks with live Firestore comments, and monitor overdue tasks per team member.
@@ -181,7 +183,7 @@ npm run dev
 dotnet test backend/TeamFlow.sln -c Release
 ```
 
-**Frontend (Vitest + React Testing Library — 24 tests):**
+**Frontend (Vitest + React Testing Library — 27 tests):**
 ```bash
 cd frontend
 npm test
@@ -210,7 +212,7 @@ npm test
    - **`teamflow-api`**:
      - `ConnectionStrings__DefaultConnection`: MySQL connection string (`Server=...;Port=3306;Database=teamflow;User=...;Password=...;SslMode=Required;`)
      - `Firebase__ProjectId`: your Firebase project ID
-     - `Firebase__CredentialsJson`: minified JSON contents of your Firebase service account key
+     - `Firebase__CredentialsPath`: `/etc/secrets/firebase-service-account.json` *(recommended: upload your service account JSON as a Render Secret File named `firebase-service-account.json`)* or use `Firebase__CredentialsJson` with single-line minified JSON
      - `Cors__AllowedOrigins`: `https://<your-teamflow-web>.onrender.com` (supports comma-separated origins)
    - **`teamflow-web`**:
      - `VITE_API_BASE_URL`: `https://<your-teamflow-api>.onrender.com`
@@ -221,7 +223,7 @@ npm test
 
 ## REST API Reference
 
-All `/api/*` endpoints except `GET /api/health` require `Authorization: Bearer <Firebase ID Token>`.
+All `/api/*` endpoints except `GET /api/health` and `GET /api/health/db` require `Authorization: Bearer <Firebase ID Token>`.
 All errors follow one consistent JSON envelope:
 ```json
 {
@@ -238,6 +240,7 @@ All errors follow one consistent JSON envelope:
 | Method | Endpoint | Purpose | Status Codes |
 |---|---|---|---|
 | `GET` | `/api/health` | Health check | `200` |
+| `GET` | `/api/health/db` | Database connectivity check | `200`, `503` |
 | `POST` | `/api/auth/sync` | Idempotent MySQL user provisioning | `200`, `201`, `401` |
 | `GET` | `/api/auth/me` | Current user profile | `200`, `401` |
 | `GET` | `/api/projects` | List authenticated user's projects | `200`, `401` |
