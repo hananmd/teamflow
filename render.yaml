@@ -16,6 +16,7 @@ services:
         sync: false
       - key: Firebase__CredentialsJson
         sync: false
+      # Example: https://teamflow-web-vnlr.onrender.com,http://localhost:5173
       - key: Cors__AllowedOrigins
         sync: false
 
@@ -42,6 +43,7 @@ services:
         source: /*
         destination: /index.html
     envVars:
+      # Set to live teamflow-api URL, e.g. https://teamflow-api.onrender.com
       - key: VITE_API_BASE_URL
         sync: false
       - key: VITE_FIREBASE_API_KEY

@@ -1,4 +1,22 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '');
+/**
+ * Resolves and normalizes the backend API base URL from Vite environment config.
+ * - In development/test, falls back to http://localhost:5000 when unset.
+ * - In production, returns '' when unset so missing config fails explicitly instead of calling localhost.
+ */
+export function resolveApiBaseUrl(
+  rawUrl = import.meta.env.VITE_API_BASE_URL,
+  isProd = Boolean(import.meta.env.PROD)
+) {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return isProd ? '' : 'http://localhost:5000';
+  }
+
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return withScheme.replace(/\/+$/, '').replace(/\/api$/i, '');
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 let tokenProvider = null;
 
@@ -38,6 +56,14 @@ async function parseErrorResponse(response) {
 }
 
 export async function apiRequest(path, options = {}) {
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      0,
+      'API_CONFIG_ERROR',
+      'VITE_API_BASE_URL is not configured for this production build.'
+    );
+  }
+
   const { method = 'GET', body, headers = {}, signal, skipAuth = false } = options;
 
   const requestHeaders = { ...headers };
