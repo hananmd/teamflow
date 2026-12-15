@@ -6,10 +6,13 @@ function getPageHeaderTitle(pathname) {
   if (pathname.startsWith('/reports')) {
     return { section: 'Analytics', title: 'Overdue Reports' };
   }
-  if (/^\/projects\/\d+/.test(pathname)) {
+  if (pathname === '/projects' || pathname === '/projects/') {
+    return { section: 'Dashboard', title: 'Projects Overview' };
+  }
+  if (/^\/projects\/[^/]+/.test(pathname)) {
     return { section: 'Projects', title: 'Project Board' };
   }
-  return { section: 'Dashboard', title: 'Projects Overview' };
+  return { section: 'TeamFlow', title: 'Not Found' };
 }
 
 export default function Navbar({ onMenuToggle, user = null, onLogout = null }) {

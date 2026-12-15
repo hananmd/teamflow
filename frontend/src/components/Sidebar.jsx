@@ -2,7 +2,6 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-
 import {
   FolderKanban,
   BarChart3,
-  CheckSquare,
   Search,
   Clock,
   ArrowUpRight,
@@ -63,9 +62,12 @@ export default function Sidebar({ isOpen, onClose, user = null }) {
               onClick={onClose}
               className="flex items-center gap-2.5 text-white transition-opacity hover:opacity-90"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#53389E] shadow-xs">
-                <CheckSquare className="h-5 w-5" />
-              </span>
+              <img
+                src="/images/teamflow-logo.png"
+                alt=""
+                aria-hidden="true"
+                className="h-9 w-9 shrink-0 rounded-xl bg-white object-cover object-center shadow-xs"
+              />
               <span className="text-lg font-bold tracking-tight">TeamFlow</span>
             </Link>
 
