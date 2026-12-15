@@ -15,7 +15,10 @@ if (!string.IsNullOrWhiteSpace(renderPort) &&
     builder.WebHost.UseUrls($"http://0.0.0.0:{renderPort}");
 }
 
-builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+}
 
 builder.Services.Configure<CorsOptions>(
     builder.Configuration.GetSection(CorsOptions.SectionName));
@@ -80,7 +83,14 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseMySQL(connectionString));
+        options.UseMySQL(connectionString, mySqlOptions =>
+        {
+            mySqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 5,
+                maxRetryDelay: TimeSpan.FromSeconds(10),
+                errorNumbersToAdd: null);
+            mySqlOptions.CommandTimeout(30);
+        }));
 }
 
 builder.Services.AddHttpClient();
@@ -104,5 +114,24 @@ app.UseCors("FrontendPolicy");
 app.UseMiddleware<FirebaseAuthMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    using var scope = app.Services.CreateScope();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseStartup");
+    try
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var created = await dbContext.Database.EnsureCreatedAsync();
+        logger.LogInformation(
+            created
+                ? "Database schema initialized successfully."
+                : "Database connection verified; schema already exists.");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Failed to verify or initialize database schema on startup.");
+    }
+}
 
 app.Run();
