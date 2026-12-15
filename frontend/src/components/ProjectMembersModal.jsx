@@ -5,8 +5,7 @@ import {
   getProjectById,
   removeProjectMember,
 } from '../services/projectService';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail } from '../utils/validation';
 
 export default function ProjectMembersModal({
   projectId,
@@ -70,7 +69,7 @@ export default function ProjectMembersModal({
       setFormError('Please enter a user email address.');
       return;
     }
-    if (!EMAIL_REGEX.test(trimmed)) {
+    if (!isValidEmail(trimmed)) {
       setFormError('Enter a valid email address.');
       return;
     }

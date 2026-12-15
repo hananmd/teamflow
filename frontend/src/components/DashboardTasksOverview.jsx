@@ -9,7 +9,12 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { isTaskOverdue } from '../services/taskService';
-import { formatShortDate, getAvatarColor, getInitials } from '../utils/dashboardUtils';
+import {
+  formatShortDate,
+  getAvatarColor,
+  getInitials,
+  isTaskAssignedToUser,
+} from '../utils/dashboardUtils';
 
 const PRIORITY_BADGE_MAP = {
   High: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70',
@@ -23,18 +28,6 @@ const STATUS_DOT_MAP = {
   'To Do': 'bg-slate-400',
 };
 
-function isAssignedToUser(task, currentUser) {
-  const userId = currentUser?.id ?? null;
-  const userEmail = (currentUser?.email || '').trim().toLowerCase();
-  if (userId !== null && task.assigneeId != null && task.assigneeId === userId) {
-    return true;
-  }
-  if (userEmail && task.assigneeEmail && task.assigneeEmail.trim().toLowerCase() === userEmail) {
-    return true;
-  }
-  return false;
-}
-
 export function TasksOverviewPanel({ allTasks = [], currentUser = null, statsLoading = false }) {
   const [activeTab, setActiveTab] = useState('active');
 
@@ -44,7 +37,7 @@ export function TasksOverviewPanel({ allTasks = [], currentUser = null, statsLoa
   );
 
   const myTasks = useMemo(
-    () => allTasks.filter((task) => isAssignedToUser(task, currentUser)),
+    () => allTasks.filter((task) => isTaskAssignedToUser(task, currentUser)),
     [allTasks, currentUser]
   );
 

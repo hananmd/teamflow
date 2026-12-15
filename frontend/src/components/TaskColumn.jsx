@@ -4,9 +4,12 @@ export default function TaskColumn({
   title,
   tasks,
   canEditTask,
+  isOwner = false,
   updatingTaskId = null,
   onSelectTask,
   onStatusChange,
+  onEditTask = null,
+  onDeleteTask = null,
 }) {
   return (
     <section
@@ -31,9 +34,12 @@ export default function TaskColumn({
               key={task.id}
               task={task}
               canEdit={canEditTask(task)}
+              isOwner={isOwner}
               isUpdatingStatus={updatingTaskId === task.id}
               onSelect={onSelectTask}
               onStatusChange={onStatusChange}
+              onEdit={onEditTask}
+              onDelete={onDeleteTask}
             />
           ))
         )}

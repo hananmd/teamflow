@@ -1,4 +1,4 @@
-import { Calendar, User as UserIcon, AlertCircle } from 'lucide-react';
+import { Calendar, User as UserIcon, AlertCircle, Pencil, Trash2 } from 'lucide-react';
 import { TASK_STATUSES, isTaskOverdue } from '../services/taskService';
 
 const PRIORITY_STYLES = {
@@ -10,19 +10,23 @@ const PRIORITY_STYLES = {
 export default function TaskCard({
   task,
   canEdit,
+  isOwner = false,
   isUpdatingStatus = false,
   onSelect,
   onStatusChange,
+  onEdit = null,
+  onDelete = null,
 }) {
   const overdue = isTaskOverdue(task);
+  const showActions = Boolean(canEdit || (isOwner && onDelete));
 
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm">
+    <article className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-xs transition-all hover:border-purple-200 hover:shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <button
           type="button"
           onClick={() => onSelect(task)}
-          className="text-left text-sm font-semibold text-slate-900 hover:text-indigo-600"
+          className="text-left text-sm font-semibold text-slate-900 transition-colors hover:text-violet-700"
         >
           {task.title}
         </button>
@@ -66,24 +70,52 @@ export default function TaskCard({
         )}
       </div>
 
-      {canEdit && (
-        <div className="mt-3 border-t border-slate-100 pt-2.5">
-          <label className="sr-only" htmlFor={`task-status-${task.id}`}>
-            Change status for {task.title}
-          </label>
-          <select
-            id={`task-status-${task.id}`}
-            value={task.status}
-            disabled={isUpdatingStatus}
-            onChange={(e) => onStatusChange(task, e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 disabled:opacity-60"
-          >
-            {TASK_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
+      {showActions && (
+        <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2.5">
+          {canEdit && (
+            <div className="min-w-0 flex-1">
+              <label className="sr-only" htmlFor={`task-status-${task.id}`}>
+                Change status for {task.title}
+              </label>
+              <select
+                id={`task-status-${task.id}`}
+                value={task.status}
+                disabled={isUpdatingStatus}
+                onChange={(e) => onStatusChange(task, e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-violet-500 disabled:opacity-60"
+              >
+                {TASK_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {canEdit && onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(task)}
+              aria-label={`Edit ${task.title}`}
+              title="Edit task"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-purple-200 hover:bg-purple-50 hover:text-violet-700"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {isOwner && onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(task)}
+              aria-label={`Delete ${task.title}`}
+              title="Delete task"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       )}
     </article>

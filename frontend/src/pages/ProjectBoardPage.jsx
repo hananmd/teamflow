@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getProjectById } from '../services/projectService';
+import { isTaskAssignedToUser } from '../utils/dashboardUtils';
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -26,17 +27,19 @@ import TaskColumn from '../components/TaskColumn';
 import TaskForm from '../components/TaskForm';
 import TaskDetailsPanel from '../components/TaskDetailsPanel';
 import ConfirmDialog from '../components/ConfirmDialog';
+import NotFoundPage from './NotFoundPage';
 
 const PAGE_SIZE = 20;
 
 export default function ProjectBoardPage() {
   const { id, taskId } = useParams();
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { profile, firebaseUser } = useAuth();
 
   const [project, setProject] = useState(null);
   const [projectLoading, setProjectLoading] = useState(true);
   const [projectError, setProjectError] = useState('');
+  const [projectErrorStatus, setProjectErrorStatus] = useState(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -76,6 +79,7 @@ export default function ProjectBoardPage() {
     async (signal) => {
       setProjectLoading(true);
       setProjectError('');
+      setProjectErrorStatus(null);
       try {
         const data = await getProjectById(id, signal);
         setProject(data);
@@ -84,6 +88,7 @@ export default function ProjectBoardPage() {
           return;
         }
         setProjectError(err.message || 'Failed to load project.');
+        setProjectErrorStatus(err?.status ?? null);
       } finally {
         if (!signal?.aborted) {
           setProjectLoading(false);
@@ -136,10 +141,17 @@ export default function ProjectBoardPage() {
   }, [loadTasks]);
 
   const isOwner = project?.currentUserRole === 'Owner';
+  const currentUser = useMemo(
+    () => ({
+      id: profile?.id ?? null,
+      email: profile?.email || firebaseUser?.email || '',
+    }),
+    [profile?.id, profile?.email, firebaseUser?.email]
+  );
 
   const canEditTask = useCallback(
-    (task) => Boolean(isOwner || (profile?.id && task.assigneeId === profile.id)),
-    [isOwner, profile?.id]
+    (task) => isOwner || isTaskAssignedToUser(task, currentUser),
+    [isOwner, currentUser]
   );
 
   const tasksByStatus = useMemo(() => {
@@ -250,15 +262,26 @@ export default function ProjectBoardPage() {
     return (
       <div
         role="status"
-        className="flex items-center justify-center rounded-xl border border-slate-200 bg-white py-16 text-sm text-slate-600"
+        className="flex items-center justify-center rounded-2xl border border-slate-200/80 bg-white py-16 text-sm text-slate-600 shadow-xs"
       >
-        <Loader2 className="mr-2.5 h-5 w-5 animate-spin text-indigo-600" />
+        <Loader2 className="mr-2.5 h-5 w-5 animate-spin text-violet-600" />
         <span>Loading project board...</span>
       </div>
     );
   }
 
   if (projectError || !project) {
+    if (projectErrorStatus === 404 || (!projectError && !project)) {
+      return (
+        <NotFoundPage
+          title="Project not found"
+          description="This project doesn't exist, was deleted, or you don't have access to it."
+          primaryActionLabel="Back to Projects"
+          primaryActionTo="/projects"
+        />
+      );
+    }
+
     return (
       <div className="space-y-4">
         <Link
@@ -270,12 +293,35 @@ export default function ProjectBoardPage() {
         </Link>
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700 sm:flex-row sm:items-center"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-          <span>{projectError || 'Project not found.'}</span>
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <span>{projectError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadProject()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
+          >
+            <RefreshCw className="h-4 w-4" />
+            <span>Retry</span>
+          </button>
         </div>
       </div>
+    );
+  }
+
+  const isMissingTask = Boolean(taskId && !tasksLoading && !tasksError && !selectedTask);
+  if (isMissingTask) {
+    return (
+      <NotFoundPage
+        title="Task not found"
+        description="This task could not be found in this project. It may have been deleted or is no longer available."
+        primaryActionLabel="Back to Project Board"
+        primaryActionTo={`/projects/${id}`}
+        showBackButton={false}
+      />
     );
   }
 
@@ -297,7 +343,7 @@ export default function ProjectBoardPage() {
             <h1 className="text-2xl font-bold text-slate-900">{project.name}</h1>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                isOwner ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700'
+                isOwner ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-700'
               }`}
             >
               {project.currentUserRole}
@@ -325,7 +371,7 @@ export default function ProjectBoardPage() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-violet-700"
             >
               <Plus className="h-4 w-4" />
               <span>New Task</span>
@@ -389,9 +435,9 @@ export default function ProjectBoardPage() {
       {tasksLoading && (
         <div
           role="status"
-          className="flex items-center justify-center rounded-xl border border-slate-200 bg-white py-14 text-sm text-slate-600"
+          className="flex items-center justify-center rounded-2xl border border-slate-200/80 bg-white py-14 text-sm text-slate-600"
         >
-          <Loader2 className="mr-2.5 h-5 w-5 animate-spin text-indigo-600" />
+          <Loader2 className="mr-2.5 h-5 w-5 animate-spin text-violet-600" />
           <span>Loading tasks...</span>
         </div>
       )}
@@ -441,9 +487,12 @@ export default function ProjectBoardPage() {
               title={status}
               tasks={tasksByStatus[status]}
               canEditTask={canEditTask}
+              isOwner={isOwner}
               updatingTaskId={updatingTaskId}
               onSelectTask={(task) => navigate(`/projects/${id}/tasks/${task.id}`)}
               onStatusChange={handleStatusChange}
+              onEditTask={handleOpenEdit}
+              onDeleteTask={(task) => setDeleteTarget(task)}
             />
           ))}
         </div>

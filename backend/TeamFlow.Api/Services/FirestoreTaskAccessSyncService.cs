@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using Google.Apis.Auth.OAuth2;
 using Microsoft.Extensions.Options;
 using TeamFlow.Api.Configuration;
 
@@ -35,7 +34,12 @@ public class FirestoreTaskAccessSyncService : IFirestoreTaskAccessSyncService
         IReadOnlyCollection<string> memberFirebaseUids,
         CancellationToken cancellationToken = default)
     {
-        var context = await ResolveAuthContextAsync(cancellationToken);
+        var context = await FirebaseCredentialHelper.TryResolveScopedAccessTokenAsync(
+            _options,
+            _environment,
+            _logger,
+            DatastoreScope,
+            cancellationToken);
         if (context is null)
         {
             return;
@@ -96,7 +100,12 @@ public class FirestoreTaskAccessSyncService : IFirestoreTaskAccessSyncService
         int taskId,
         CancellationToken cancellationToken = default)
     {
-        var context = await ResolveAuthContextAsync(cancellationToken);
+        var context = await FirebaseCredentialHelper.TryResolveScopedAccessTokenAsync(
+            _options,
+            _environment,
+            _logger,
+            DatastoreScope,
+            cancellationToken);
         if (context is null)
         {
             return;
@@ -126,64 +135,6 @@ public class FirestoreTaskAccessSyncService : IFirestoreTaskAccessSyncService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Error deleting Firestore access document for task {TaskId}.", taskId);
-        }
-    }
-
-    private async Task<(string ProjectId, string AccessToken)?> ResolveAuthContextAsync(
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            GoogleCredential credential;
-            var projectId = _options.ProjectId?.Trim() ?? string.Empty;
-
-            if (!string.IsNullOrWhiteSpace(_options.CredentialsPath))
-            {
-                var resolvedPath = Path.IsPathRooted(_options.CredentialsPath)
-                    ? _options.CredentialsPath
-                    : Path.GetFullPath(Path.Combine(_environment.ContentRootPath, _options.CredentialsPath));
-
-                if (!File.Exists(resolvedPath))
-                {
-                    _logger.LogDebug("Firebase service account file not found at {Path}; skipping Firestore sync.", resolvedPath);
-                    return null;
-                }
-
-                if (string.IsNullOrWhiteSpace(projectId))
-                {
-                    using var stream = File.OpenRead(resolvedPath);
-                    using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-                    if (doc.RootElement.TryGetProperty("project_id", out var projectIdElem))
-                    {
-                        projectId = projectIdElem.GetString()?.Trim() ?? string.Empty;
-                    }
-                }
-
-                credential = CredentialFactory.FromFile<ServiceAccountCredential>(resolvedPath)
-                    .ToGoogleCredential()
-                    .CreateScoped(DatastoreScope);
-            }
-            else
-            {
-                credential = GoogleCredential.GetApplicationDefault().CreateScoped(DatastoreScope);
-            }
-
-            if (string.IsNullOrWhiteSpace(projectId))
-            {
-                _logger.LogDebug("Firebase ProjectId is not configured; skipping Firestore sync.");
-                return null;
-            }
-
-            var accessToken = await ((ITokenAccess)credential).GetAccessTokenForRequestAsync(
-                null,
-                cancellationToken);
-
-            return (projectId, accessToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Skipping Firestore sync because Firebase credentials are unavailable.");
-            return null;
         }
     }
 }
