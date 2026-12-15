@@ -96,25 +96,27 @@ public class TaskService : ITaskService
             ? 0
             : (int)Math.Ceiling(totalCount / (double)pageSize);
 
-        var items = await tasksQuery
+        var rows = await tasksQuery
             .OrderByDescending(t => t.CreatedAt)
             .ThenByDescending(t => t.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(t => new TaskResponse(
+            .Select(t => new TaskProjection(
                 t.Id,
                 t.ProjectId,
                 t.Title,
                 t.Description,
                 t.Status,
                 t.Priority,
-                t.DueDate.HasValue ? DateOnly.FromDateTime(t.DueDate.Value) : null,
+                t.DueDate,
                 t.AssigneeId,
                 t.Assignee != null ? t.Assignee.Name : null,
                 t.Assignee != null ? t.Assignee.Email : null,
                 t.CreatedAt,
                 t.UpdatedAt))
             .ToListAsync(cancellationToken);
+
+        var items = rows.Select(MapToResponse).ToList();
 
         return new PagedResponse<TaskResponse>(items, page, pageSize, totalCount, totalPages);
     }
@@ -435,22 +437,53 @@ public class TaskService : ITaskService
 
     private async Task<TaskResponse> LoadTaskResponseAsync(int taskId, CancellationToken cancellationToken)
     {
-        return await _dbContext.Tasks
+        var row = await _dbContext.Tasks
             .AsNoTracking()
             .Where(t => t.Id == taskId)
-            .Select(t => new TaskResponse(
+            .Select(t => new TaskProjection(
                 t.Id,
                 t.ProjectId,
                 t.Title,
                 t.Description,
                 t.Status,
                 t.Priority,
-                t.DueDate.HasValue ? DateOnly.FromDateTime(t.DueDate.Value) : null,
+                t.DueDate,
                 t.AssigneeId,
                 t.Assignee != null ? t.Assignee.Name : null,
                 t.Assignee != null ? t.Assignee.Email : null,
                 t.CreatedAt,
                 t.UpdatedAt))
             .FirstAsync(cancellationToken);
+
+        return MapToResponse(row);
     }
+
+    private static TaskResponse MapToResponse(TaskProjection row)
+        => new(
+            row.Id,
+            row.ProjectId,
+            row.Title,
+            row.Description,
+            row.Status,
+            row.Priority,
+            row.DueDate.HasValue ? DateOnly.FromDateTime(row.DueDate.Value) : null,
+            row.AssigneeId,
+            row.AssigneeName,
+            row.AssigneeEmail,
+            row.CreatedAt,
+            row.UpdatedAt);
+
+    private sealed record TaskProjection(
+        int Id,
+        int ProjectId,
+        string Title,
+        string? Description,
+        string Status,
+        string Priority,
+        DateTime? DueDate,
+        int? AssigneeId,
+        string? AssigneeName,
+        string? AssigneeEmail,
+        DateTime CreatedAt,
+        DateTime UpdatedAt);
 }
