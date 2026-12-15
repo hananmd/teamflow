@@ -22,16 +22,20 @@ export default function AppLayout({ user = undefined, onLogout = undefined }) {
   const resolvedLogout = onLogout !== undefined ? onLogout : authContext?.logout || null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar
-        onMenuToggle={() => setSidebarOpen((prev) => !prev)}
+    <div className="flex min-h-screen bg-[#F8F9FC] text-slate-900">
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
         user={resolvedUser}
-        onLogout={resolvedLogout}
       />
-      <div className="flex min-h-[calc(100vh-4rem)]">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Navbar
+          onMenuToggle={() => setSidebarOpen((prev) => !prev)}
+          user={resolvedUser}
+          onLogout={resolvedLogout}
+        />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-[1400px]">
             <Outlet />
           </div>
         </main>
