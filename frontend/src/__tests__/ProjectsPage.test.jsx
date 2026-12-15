@@ -1,10 +1,18 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import ProjectsPage from '../pages/ProjectsPage';
 import * as projectService from '../services/projectService';
+import * as taskService from '../services/taskService';
 
 vi.mock('../services/projectService');
+vi.mock('../services/taskService', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getProjectTasks: vi.fn(),
+  };
+});
 
 function renderProjectsPage() {
   return render(
@@ -24,6 +32,8 @@ function renderProjectsPage() {
 describe('ProjectsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    projectService.getProjectById.mockResolvedValue({ members: [] });
+    taskService.getProjectTasks.mockResolvedValue({ items: [] });
   });
 
   it('shows empty state when user has no projects', async () => {
@@ -96,5 +106,110 @@ describe('ProjectsPage', () => {
     });
 
     expect(await screen.findByText('New Mobile App')).toBeInTheDocument();
+  });
+
+  it('displays dashboard statistics and project progress from real task and member data', async () => {
+    projectService.getProjects.mockResolvedValue([
+      {
+        id: 10,
+        name: 'Core Platform',
+        description: 'Backend API tasks',
+        ownerId: 1,
+        ownerName: 'Alice Owner',
+        currentUserRole: 'Owner',
+        memberCount: 2,
+        createdAt: '2026-12-14T10:00:00Z',
+      },
+      {
+        id: 11,
+        name: 'Design System',
+        description: 'UI tokens and components',
+        ownerId: 2,
+        ownerName: 'Bob Owner',
+        currentUserRole: 'Member',
+        memberCount: 2,
+        createdAt: '2026-12-13T10:00:00Z',
+      },
+    ]);
+
+    projectService.getProjectById.mockImplementation(async (projectId) => ({
+      id: projectId,
+      members: [
+        { userId: 1, name: 'Alice Owner', email: 'alice@example.com', role: 'Owner' },
+        { userId: 2, name: 'Bob Builder', email: 'bob@example.com', role: 'Member' },
+      ],
+    }));
+
+    taskService.getProjectTasks.mockImplementation(async (projectId) => {
+      if (projectId === 10) {
+        return {
+          items: [
+            {
+              id: 101,
+              projectId: 10,
+              title: 'Build auth middleware',
+              status: 'Done',
+              priority: 'High',
+              dueDate: '2025-01-01',
+              assigneeId: 1,
+              assigneeName: 'Alice Owner',
+              assigneeEmail: 'alice@example.com',
+              createdAt: '2026-12-14T10:00:00Z',
+              updatedAt: '2026-12-14T12:00:00Z',
+            },
+            {
+              id: 102,
+              projectId: 10,
+              title: 'Fix overdue migration',
+              status: 'In Progress',
+              priority: 'High',
+              dueDate: '2020-01-01',
+              assigneeId: 1,
+              assigneeName: 'Alice Owner',
+              assigneeEmail: 'alice@example.com',
+              createdAt: '2026-12-14T10:00:00Z',
+              updatedAt: '2026-12-14T12:00:00Z',
+            },
+          ],
+        };
+      }
+      return {
+        items: [
+          {
+            id: 201,
+            projectId: 11,
+            title: 'Button tokens',
+            status: 'To Do',
+            priority: 'Medium',
+            dueDate: '2099-01-01',
+            assigneeId: 2,
+            assigneeName: 'Bob Builder',
+            assigneeEmail: 'bob@example.com',
+            createdAt: '2026-12-13T10:00:00Z',
+            updatedAt: '2026-12-13T12:00:00Z',
+          },
+        ],
+      };
+    });
+
+    renderProjectsPage();
+
+    expect(await screen.findByRole('link', { name: 'Core Platform' })).toBeInTheDocument();
+
+    const statsGrid = screen.getByLabelText('Dashboard statistics');
+    await waitFor(() => {
+      expect(within(statsGrid).getByText('Total Projects')).toBeInTheDocument();
+      expect(within(statsGrid).getByText('1 open assigned to you')).toBeInTheDocument();
+      expect(within(statsGrid).getByText('33% overall completion rate')).toBeInTheDocument();
+      expect(within(statsGrid).getByRole('link', { name: /view report/i })).toHaveAttribute(
+        'href',
+        '/reports'
+      );
+    });
+
+    expect(screen.getByText('1/2 tasks')).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByText('0/1 task')).toBeInTheDocument();
+    expect(screen.getByText('0%')).toBeInTheDocument();
   });
 });
