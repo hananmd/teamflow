@@ -10,10 +10,10 @@ public record TaskQueryParameters(
     int PageSize = 50);
 
 public record CreateTaskRequest(
-    [property: Required(ErrorMessage = "Task title is required.")]
-    [property: MaxLength(200, ErrorMessage = "Title must be 200 characters or fewer.")]
+    [Required(ErrorMessage = "Task title is required.")]
+    [MaxLength(200, ErrorMessage = "Title must be 200 characters or fewer.")]
     string Title,
-    [property: MaxLength(2000, ErrorMessage = "Description must be 2000 characters or fewer.")]
+    [MaxLength(2000, ErrorMessage = "Description must be 2000 characters or fewer.")]
     string? Description = null,
     string? Status = null,
     string Priority = "Medium",
@@ -21,14 +21,14 @@ public record CreateTaskRequest(
     int? AssigneeId = null);
 
 public record UpdateTaskRequest(
-    [property: Required(ErrorMessage = "Task title is required.")]
-    [property: MaxLength(200, ErrorMessage = "Title must be 200 characters or fewer.")]
+    [Required(ErrorMessage = "Task title is required.")]
+    [MaxLength(200, ErrorMessage = "Title must be 200 characters or fewer.")]
     string Title,
-    [property: MaxLength(2000, ErrorMessage = "Description must be 2000 characters or fewer.")]
+    [MaxLength(2000, ErrorMessage = "Description must be 2000 characters or fewer.")]
     string? Description,
-    [property: Required(ErrorMessage = "Status is required.")]
+    [Required(ErrorMessage = "Status is required.")]
     string Status,
-    [property: Required(ErrorMessage = "Priority is required.")]
+    [Required(ErrorMessage = "Priority is required.")]
     string Priority,
     DateOnly? DueDate,
     int? AssigneeId);

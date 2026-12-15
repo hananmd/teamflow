@@ -40,6 +40,7 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [authError, setAuthError] = useState(null);
   const pendingDisplayNameRef = useRef(null);
+  const isRegisteringRef = useRef(false);
 
   const provisionBackendProfile = useCallback(async (user, signal) => {
     const desiredName = pendingDisplayNameRef.current || user.displayName || null;
@@ -78,6 +79,10 @@ export function AuthProvider({ children }) {
 
       setFirebaseUser(user);
       setAuthError(null);
+
+      if (isRegisteringRef.current) {
+        return;
+      }
 
       try {
         await provisionBackendProfile(user, controller.signal);
@@ -121,18 +126,23 @@ export function AuthProvider({ children }) {
 
       const trimmedName = name.trim();
       pendingDisplayNameRef.current = trimmedName;
+      isRegisteringRef.current = true;
 
       try {
         setAuthError(null);
         const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await updateProfile(credential.user, { displayName: trimmedName });
+        setFirebaseUser(credential.user);
         await provisionBackendProfile(credential.user);
+        setStatus('authenticated');
       } catch (err) {
         pendingDisplayNameRef.current = null;
         if (err?.code?.startsWith('auth/')) {
           throw new Error(mapFirebaseAuthError(err));
         }
         throw err;
+      } finally {
+        isRegisteringRef.current = false;
       }
     },
     [provisionBackendProfile]

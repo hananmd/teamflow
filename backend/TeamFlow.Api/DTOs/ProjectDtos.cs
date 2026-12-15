@@ -3,16 +3,16 @@ using System.ComponentModel.DataAnnotations;
 namespace TeamFlow.Api.DTOs;
 
 public record CreateProjectRequest(
-    [property: Required(ErrorMessage = "Project name is required.")]
-    [property: MaxLength(150, ErrorMessage = "Project name must be 150 characters or fewer.")]
+    [Required(ErrorMessage = "Project name is required.")]
+    [MaxLength(150, ErrorMessage = "Project name must be 150 characters or fewer.")]
     string Name,
-    [property: MaxLength(1000, ErrorMessage = "Description must be 1000 characters or fewer.")]
+    [MaxLength(1000, ErrorMessage = "Description must be 1000 characters or fewer.")]
     string? Description = null);
 
 public record AddProjectMemberRequest(
-    [property: Required(ErrorMessage = "Member email is required.")]
-    [property: EmailAddress(ErrorMessage = "Enter a valid email address.")]
-    [property: MaxLength(255)]
+    [Required(ErrorMessage = "Member email is required.")]
+    [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+    [MaxLength(255)]
     string Email);
 
 public record ProjectMemberResponse(
