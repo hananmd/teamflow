@@ -3,8 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, AlertCircle } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../context/AuthContext';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail } from '../utils/validation';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -22,7 +21,7 @@ export default function LoginPage() {
     const errors = {};
     if (!email.trim()) {
       errors.email = 'Email address is required.';
-    } else if (!EMAIL_REGEX.test(email.trim())) {
+    } else if (!isValidEmail(email)) {
       errors.email = 'Enter a valid email address.';
     }
 

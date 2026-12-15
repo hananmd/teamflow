@@ -94,6 +94,27 @@ export function formatShortDate(dateValue) {
 }
 
 /**
+ * Returns true if the task is assigned to the given user by ID or email.
+ */
+export function isTaskAssignedToUser(task, user) {
+  if (!task || !user) {
+    return false;
+  }
+
+  const userId = user.id ?? null;
+  if (userId !== null && task.assigneeId != null && task.assigneeId === userId) {
+    return true;
+  }
+
+  const userEmail = (user.email || '').trim().toLowerCase();
+  if (userEmail && task.assigneeEmail && task.assigneeEmail.trim().toLowerCase() === userEmail) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Computes per-project and workspace-wide task/project metrics from real backend data.
  */
 export function computeDashboardMetrics(projects = [], projectTasksMap = {}, currentUser = null) {
@@ -153,18 +174,7 @@ export function computeDashboardMetrics(projects = [], projectTasksMap = {}, cur
   const todoTasks = totalTasks - completedTasks - inProgressTasks;
   const overdueTasks = allTasks.filter((t) => isTaskOverdue(t)).length;
 
-  const userId = currentUser?.id ?? null;
-  const userEmail = (currentUser?.email || '').trim().toLowerCase();
-
-  const myTaskItems = allTasks.filter((task) => {
-    if (userId !== null && task.assigneeId != null && task.assigneeId === userId) {
-      return true;
-    }
-    if (userEmail && task.assigneeEmail && task.assigneeEmail.trim().toLowerCase() === userEmail) {
-      return true;
-    }
-    return false;
-  });
+  const myTaskItems = allTasks.filter((task) => isTaskAssignedToUser(task, currentUser));
 
   const myTasks = myTaskItems.length;
   const myOpenTasks = myTaskItems.filter((task) => task.status !== 'Done').length;

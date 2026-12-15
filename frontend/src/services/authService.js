@@ -7,10 +7,3 @@ export function syncUserProfile(name = null, signal = undefined) {
     signal,
   });
 }
-
-export function getCurrentUserProfile(signal = undefined) {
-  return apiRequest('/api/auth/me', {
-    method: 'GET',
-    signal,
-  });
-}

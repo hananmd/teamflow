@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getProjectById } from '../services/projectService';
+import { isTaskAssignedToUser } from '../utils/dashboardUtils';
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -140,26 +141,17 @@ export default function ProjectBoardPage() {
   }, [loadTasks]);
 
   const isOwner = project?.currentUserRole === 'Owner';
-  const currentUserEmail = (profile?.email || firebaseUser?.email || '').trim().toLowerCase();
+  const currentUser = useMemo(
+    () => ({
+      id: profile?.id ?? null,
+      email: profile?.email || firebaseUser?.email || '',
+    }),
+    [profile?.id, profile?.email, firebaseUser?.email]
+  );
 
   const canEditTask = useCallback(
-    (task) => {
-      if (isOwner) {
-        return true;
-      }
-      if (profile?.id && task.assigneeId === profile.id) {
-        return true;
-      }
-      if (
-        currentUserEmail &&
-        task.assigneeEmail &&
-        task.assigneeEmail.trim().toLowerCase() === currentUserEmail
-      ) {
-        return true;
-      }
-      return false;
-    },
-    [isOwner, profile?.id, currentUserEmail]
+    (task) => isOwner || isTaskAssignedToUser(task, currentUser),
+    [isOwner, currentUser]
   );
 
   const tasksByStatus = useMemo(() => {
