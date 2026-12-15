@@ -85,7 +85,7 @@ public class FirebaseTokenVerifier : IFirebaseTokenVerifier
                 return _firebaseAuth;
             }
 
-            GoogleCredential credential = ResolveCredential();
+            var credential = FirebaseCredentialHelper.ResolveRequiredCredential(_options, _environment, _logger);
             var appOptions = new AppOptions
             {
                 Credential = credential
@@ -99,41 +99,6 @@ public class FirebaseTokenVerifier : IFirebaseTokenVerifier
             var app = FirebaseApp.Create(appOptions);
             _firebaseAuth = FirebaseAuth.GetAuth(app);
             return _firebaseAuth;
-        }
-    }
-
-    private GoogleCredential ResolveCredential()
-    {
-        if (!string.IsNullOrWhiteSpace(_options.CredentialsPath))
-        {
-            var resolvedPath = Path.IsPathRooted(_options.CredentialsPath)
-                ? _options.CredentialsPath
-                : Path.GetFullPath(Path.Combine(_environment.ContentRootPath, _options.CredentialsPath));
-
-            if (!File.Exists(resolvedPath))
-            {
-                _logger.LogError("Firebase service account file not found at {Path}", resolvedPath);
-                throw new AppException(
-                    StatusCodes.Status500InternalServerError,
-                    "AUTH_CONFIG_ERROR",
-                    "Firebase Admin SDK is not configured on the server.");
-            }
-
-            return CredentialFactory.FromFile<ServiceAccountCredential>(resolvedPath)
-                .ToGoogleCredential();
-        }
-
-        try
-        {
-            return GoogleCredential.GetApplicationDefault();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Firebase Admin SDK credentials are not configured.");
-            throw new AppException(
-                StatusCodes.Status500InternalServerError,
-                "AUTH_CONFIG_ERROR",
-                "Firebase Admin SDK is not configured on the server.");
         }
     }
 }

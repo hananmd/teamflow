@@ -285,22 +285,11 @@ public class ProjectService : IProjectService
         CancellationToken cancellationToken)
     {
         var project = await _dbContext.Projects
+            .Include(p => p.Members.Where(m => m.UserId == currentUserId))
             .FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
 
-        if (project is null)
-        {
-            throw new AppException(
-                StatusCodes.Status404NotFound,
-                "PROJECT_NOT_FOUND",
-                "Project not found.");
-        }
-
-        var membership = await _dbContext.ProjectMembers
-            .FirstOrDefaultAsync(
-                pm => pm.ProjectId == projectId && pm.UserId == currentUserId,
-                cancellationToken);
-
-        if (membership is null)
+        var membership = project?.Members.FirstOrDefault(m => m.UserId == currentUserId);
+        if (project is null || membership is null)
         {
             throw new AppException(
                 StatusCodes.Status404NotFound,

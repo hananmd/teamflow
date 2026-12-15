@@ -8,6 +8,13 @@ using TeamFlow.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var renderPort = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(renderPort) &&
+    string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{renderPort}");
+}
+
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 builder.Services.Configure<CorsOptions>(
@@ -15,17 +22,30 @@ builder.Services.Configure<CorsOptions>(
 builder.Services.Configure<FirebaseOptions>(
     builder.Configuration.GetSection(FirebaseOptions.SectionName));
 
-var corsOptions = builder.Configuration
-    .GetSection(CorsOptions.SectionName)
-    .Get<CorsOptions>() ?? new CorsOptions();
+var corsSection = builder.Configuration.GetSection(CorsOptions.SectionName);
+var configuredArrayOrigins = corsSection.Get<CorsOptions>()?.AllowedOrigins ?? [];
+var rawCsvOrigins = builder.Configuration[$"{CorsOptions.SectionName}:AllowedOrigins"];
+var csvOrigins = string.IsNullOrWhiteSpace(rawCsvOrigins)
+    ? []
+    : rawCsvOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+var allowedOrigins = configuredArrayOrigins
+    .Concat(csvOrigins)
+    .Select(origin => origin.Trim().TrimEnd('/'))
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
     {
-        policy.WithOrigins(corsOptions.AllowedOrigins)
-            .AllowAnyHeader()
-            .AllowAnyMethod();
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
     });
 });
 
