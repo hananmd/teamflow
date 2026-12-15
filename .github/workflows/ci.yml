@@ -1,0 +1,124 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Backend (.NET 10 Build & Test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore backend/TeamFlow.sln
+
+      - name: Build solution
+        run: dotnet build backend/TeamFlow.sln -c Release --no-restore
+
+      - name: Run xUnit tests
+        run: dotnet test backend/TeamFlow.sln -c Release --no-build --verbosity normal
+
+      - name: Check NuGet packages for known vulnerabilities
+        run: dotnet list backend/TeamFlow.Api/TeamFlow.Api.csproj package --vulnerable --include-transitive
+
+  frontend-ci:
+    name: Frontend (Vitest & Vite Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Security audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  docker-verify:
+    name: Docker Image Verification
+    runs-on: ubuntu-latest
+    needs: [backend-ci]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build backend Docker image
+        run: docker build -f backend/Dockerfile -t teamflow-api:ci backend
+
+  deploy-render:
+    name: Deploy to Render
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci, docker-verify]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Trigger Render API deploy hook
+        env:
+          RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_API_DEPLOY_HOOK" ]; then
+            echo "RENDER_API_DEPLOY_HOOK secret not set; skipping hook (Render Blueprint auto-deploys on push to main)."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_API_DEPLOY_HOOK"
+
+      - name: Trigger Render Web deploy hook
+        env:
+          RENDER_WEB_DEPLOY_HOOK: ${{ secrets.RENDER_WEB_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_WEB_DEPLOY_HOOK" ]; then
+            echo "RENDER_WEB_DEPLOY_HOOK secret not set; skipping hook (Render Blueprint auto-deploys on push to main)."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_WEB_DEPLOY_HOOK"
+
+      - name: Smoke check API health endpoint
+        env:
+          RENDER_API_URL: ${{ secrets.RENDER_API_URL }}
+        run: |
+          if [ -z "$RENDER_API_URL" ]; then
+            echo "RENDER_API_URL secret not set; skipping post-deploy health check."
+            exit 0
+          fi
+          HEALTH_URL="${RENDER_API_URL%/}/api/health"
+          for i in $(seq 1 12); do
+            if curl -fsS "$HEALTH_URL"; then
+              echo ""
+              echo "Health check passed!"
+              exit 0
+            fi
+            echo "Attempt $i/12 failed; waiting 10s..."
+            sleep 10
+          done
+          echo "Health check failed after 12 attempts."
+          exit 1

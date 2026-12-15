@@ -41,14 +41,18 @@ teamflow/
 │   │   └── Program.cs
 │   └── TeamFlow.Tests/         # xUnit unit & service tests
 ├── frontend/
+│   ├── public/images/          # Brand logo & auth showcase image
 │   ├── src/
 │   │   ├── __tests__/          # Vitest + React Testing Library tests
-│   │   ├── components/         # Layout, RouteGuards, ProjectCard/Modals, TaskBoard, CommentSection
+│   │   ├── components/         # Layout, Dashboard cards, Modals, TaskBoard, CommentSection
 │   │   ├── config/             # Firebase Web SDK initialization
 │   │   ├── context/            # AuthContext (loading / authenticated / unauthenticated)
-│   │   ├── pages/              # Login, Register, Projects, ProjectBoard, Reports
-│   │   └── services/           # Separate Fetch & Firestore service modules
+│   │   ├── pages/              # Login, Register, Projects, ProjectBoard, Reports, NotFound
+│   │   ├── services/           # Separate Fetch & Firestore service modules
+│   │   └── utils/              # Dashboard metric aggregation & validation helpers
 │   └── vite.config.js
+├── .github/workflows/ci.yml    # GitHub Actions CI/CD pipeline
+├── render.yaml                 # Render.com Blueprint (Docker API + Static Web)
 ├── schema.sql                  # MySQL 8.0 DDL with constraints & composite indexes
 ├── seed.sql                    # Sample users, projects, memberships, and tasks
 ├── firestore.rules             # Firestore security rules for task comments
@@ -172,16 +176,46 @@ npm run dev
 *(To run both MySQL and the API in containers: `docker compose up --build`.)*
 
 ### 5. Run Automated Tests
-**Backend (xUnit — 21 tests):**
+**Backend (xUnit — 23 tests):**
 ```bash
-dotnet test backend/TeamFlow.sln
+dotnet test backend/TeamFlow.sln -c Release
 ```
 
-**Frontend (Vitest + React Testing Library — 15 tests):**
+**Frontend (Vitest + React Testing Library — 24 tests):**
 ```bash
 cd frontend
 npm test
 ```
+
+---
+
+## Deployment (Render.com) & CI/CD
+
+### CI/CD Pipeline (GitHub Actions)
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request targeting `main` or `dev`:
+1. **`backend-ci`**: Restores, builds in `Release`, runs all xUnit tests, and checks NuGet dependencies for known vulnerabilities.
+2. **`frontend-ci`**: Runs `npm ci`, `npm test`, `npm run build` (with vendor/Firebase chunk splitting), and `npm audit --omit=dev --audit-level=high`.
+3. **`docker-verify`**: Builds [`backend/Dockerfile`](backend/Dockerfile) to verify the production container image compiles cleanly.
+4. **`deploy-render`**: On pushes to `main` (or manual dispatch), optionally triggers `RENDER_API_DEPLOY_HOOK` / `RENDER_WEB_DEPLOY_HOOK` secrets and verifies `/api/health` if `RENDER_API_URL` is configured.
+
+### Deploying to Render.com via Blueprint
+[`render.yaml`](render.yaml) defines two Render services tracking `main`:
+- **`teamflow-api`** (Docker Web Service, `rootDir: backend`, health check `/api/health`, automatically binds to Render's `$PORT`).
+- **`teamflow-web`** (Static Site, `rootDir: frontend`, build `npm ci && npm run build`, SPA rewrite `/* -> /index.html`, security headers).
+
+**Setup Steps:**
+1. **Provision a MySQL 8.0 database** (Render natively provisions PostgreSQL, so use an external MySQL host such as Aiven, Railway, or PlanetScale/DigitalOcean) and execute [`schema.sql`](schema.sql) once.
+2. In the Render Dashboard, click **New → Blueprint**, select this repository (`main` branch), and apply [`render.yaml`](render.yaml).
+3. Configure environment variables in Render:
+   - **`teamflow-api`**:
+     - `ConnectionStrings__DefaultConnection`: MySQL connection string (`Server=...;Port=3306;Database=teamflow;User=...;Password=...;SslMode=Required;`)
+     - `Firebase__ProjectId`: your Firebase project ID
+     - `Firebase__CredentialsJson`: minified JSON contents of your Firebase service account key
+     - `Cors__AllowedOrigins`: `https://<your-teamflow-web>.onrender.com` (supports comma-separated origins)
+   - **`teamflow-web`**:
+     - `VITE_API_BASE_URL`: `https://<your-teamflow-api>.onrender.com`
+     - `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`
+4. In **Firebase Console → Authentication → Settings → Authorized domains**, add `<your-teamflow-web>.onrender.com`.
 
 ---
 
