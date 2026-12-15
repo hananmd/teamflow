@@ -79,6 +79,7 @@ public class FirebaseAuthMiddleware
             return true;
         }
 
-        return path.Equals("/api/health", StringComparison.OrdinalIgnoreCase);
+        return path.Equals("/api/health", StringComparison.OrdinalIgnoreCase) ||
+               path.Equals("/api/health/db", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
+**/appsettings.Local.json
+**/appsettings.*.Local.json
+**/firebase-service-account*.json
+**/*-firebase-adminsdk-*.json
