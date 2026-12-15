@@ -9,8 +9,7 @@ using TeamFlow.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 var renderPort = Environment.GetEnvironmentVariable("PORT");
-if (!string.IsNullOrWhiteSpace(renderPort) &&
-    string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+if (!string.IsNullOrWhiteSpace(renderPort))
 {
     builder.WebHost.UseUrls($"http://0.0.0.0:{renderPort}");
 }
@@ -103,7 +102,10 @@ builder.Services.AddScoped<IReportService, ReportService>();
 
 var app = builder.Build();
 
-app.UseMiddleware<GlobalExceptionMiddleware>();
+app.Logger.LogInformation(
+    "Configured CORS allowed origins ({Count}): {Origins}",
+    allowedOrigins.Length,
+    allowedOrigins.Length > 0 ? string.Join(", ", allowedOrigins) : "(none)");
 
 if (app.Environment.IsDevelopment())
 {
@@ -111,6 +113,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FrontendPolicy");
+app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseMiddleware<FirebaseAuthMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
